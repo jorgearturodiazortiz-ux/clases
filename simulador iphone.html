@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- Soporte Nativo para iPhone / iOS App Shell -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Simulador CASIC">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3063/3063176.png">
+    <title>UVA - Simulador Clínico CASIC</title>
+    <!-- Tailwind CSS Engine -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        .drag-over { border-color: #8b5cf6; background-color: #f5f3ff; }
+        .touch-manipulation { touch-action: manipulation; }
+        * { -webkit-tap-highlight-color: transparent; }
+        .selected-item { border-color: #f59e0b !important; background-color: #fffbeb !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5) !important; transform: scale(1.02); }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans min-h-screen text-slate-800">
+
+    <!-- Encabezado Institucional y Académico Personalizado -->
+    <header class="bg-gradient-to-r from-red-900 via-slate-900 to-indigo-950 text-white py-6 px-8 shadow-lg border-b-2 border-red-700">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight text-white uppercase">Universidad Vizcaya de las Américas</h1>
+                <p class="text-red-400 text-sm font-bold tracking-wide">Licenciatura en Psicología | Laboratorio Virtual de Psicología Experimental</p>
+            </div>
+            <div class="bg-slate-800/90 border border-slate-700 p-3 rounded-xl text-xs font-mono space-y-1 text-slate-300 shadow-inner min-w-[280px]">
+                <div><span class="text-indigo-400 font-bold">MATERIA:</span> Psicoterapia Breve</div>
+                <div><span class="text-indigo-400 font-bold">INSTRUCTOR:</span> Psic. Arturo Diaz</div>
+                <div class="text-[10px] text-slate-500 pt-1 border-t border-slate-700 mt-1">E-Health & Cuidado Basado en la Medición (MBC)</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Panel de Control del Alumno -->
+    <section class="max-w-7xl mx-auto px-4 md:px-8 mt-6">
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="w-full sm:w-auto">
+                <label for="case-selector" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Seleccionar Caso Clínico de Crisis:</label>
+                <select id="case-selector" onchange="cargarCasoSeleccionado()" class="w-full sm:w-80 bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-red-500 focus:border-red-500 p-2.5 font-medium cursor-pointer">
+                    <!-- Cargados dinámicamente -->
+                </select>
+            </div>
+            <div class="text-right">
+                <span class="text-xs text-slate-400 block">Progreso Global de Evaluación</span>
+                <span class="text-sm font-bold text-slate-700" id="global-progress">Caso 1 de 20</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Espacio de Trabajo Principal -->
+    <main class="max-w-7xl mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Columna Izquierda: Viñeta del Caso Activo -->
+        <section class="lg:col-span-1 bg-white p-6 rounded-xl shadow-xs border border-slate-200 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-bold text-slate-900">Viñeta Clínica</h2>
+                    <span id="case-badge" class="bg-red-50 text-red-800 text-xs font-semibold px-2.5 py-0.5 rounded-sm border border-red-200">Crisis Aguda</span>
+                </div>
+                <div id="case-description" class="bg-slate-50 border-l-4 border-red-700 p-4 rounded-r-lg text-sm text-slate-700 leading-relaxed mb-6 italic">
+                    <!-- Descripción del caso activo -->
+                </div>
+
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Manifestaciones Clínicas Desordenadas</h3>
+                <p class="text-xs text-slate-400 mb-4"><strong>Instrucción Multiplataforma:</strong> En PC puedes arrastrar los bloques. En pantallas táctiles (iPhone/Android), <em>toca un síntoma</em> para seleccionarlo (se iluminará en amarillo) y luego <em>toca el recuadro de la dimensión CASIC</em> correspondiente para asignarlo. Toca de nuevo el mismo síntoma para cancelar la selección.</p>
+                
+                <div id="items-container" class="space-y-3">
+                    <!-- Síntomas dinámicos -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Columna Derecha: Matriz de Clasificación CASIC -->
+        <section class="lg:col-span-2 space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-lg font-bold text-slate-900">Matriz de Cribado Multidimensional (Slaikeu)</h2>
+                <button onclick="evaluarRespuestas()" class="bg-red-800 hover:bg-red-900 text-white font-semibold py-2 px-6 rounded-lg text-sm shadow-sm transition-all cursor-pointer">
+                    Validar Clasificación Diagnóstica
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Conductual -->
+                <div class="dropzone bg-white p-4 rounded-xl shadow-xs border-2 border-dashed border-slate-200 transition-all" data-dimension="C">
+                    <h3 class="font-bold text-blue-700 text-sm flex items-center gap-1">■ C - Conductual</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Patrones de acción, excesos/déficits, respuestas motoras observables, evitación activa.</p>
+                    <div class="box-content space-y-2 min-h-[70px]"></div>
+                </div>
+
+                <!-- Afectivo -->
+                <div class="dropzone bg-white p-4 rounded-xl shadow-xs border-2 border-dashed border-slate-200 transition-all" data-dimension="A">
+                    <h3 class="font-bold text-rose-700 text-sm flex items-center gap-1">■ A - Afectivo</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Estados emocionales manifiestos, sentimientos expresados de forma directa o indirecta.</p>
+                    <div class="box-content space-y-2 min-h-[70px]"></div>
+                </div>
+
+                <!-- Somático -->
+                <div class="dropzone bg-white p-4 rounded-xl shadow-xs border-2 border-dashed border-slate-200 transition-all" data-dimension="S">
+                    <h3 class="font-bold text-amber-700 text-sm flex items-center gap-1">■ S - Somático</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Estados fisiológicos, activación autonómica periférica, quejas corporales y dolor.</p>
+                    <div class="box-content space-y-2 min-h-[70px]"></div>
+                </div>
+
+                <!-- Interpersonal -->
+                <div class="dropzone bg-white p-4 rounded-xl shadow-xs border-2 border-dashed border-slate-200 transition-all" data-dimension="I">
+                    <h3 class="font-bold text-purple-700 text-sm flex items-center gap-1">■ I - Interpersonal</h3>
+                    <p class="text-[11px] text-slate-400 mb-3">Relaciones con redes de soporte, dinámicas familiares y patrones adaptativos de aislamiento.</p>
+                    <div class="box-content space-y-2 min-h-[70px]"></div>
+                </div>
+            </div>
+
+            <!-- Cognitivo -->
+            <div class="dropzone bg-white p-4 rounded-xl shadow-xs border-2 border-dashed border-slate-200 transition-all" data-dimension="COG">
+                <h3 class="font-bold text-teal-700 text-sm flex items-center gap-1">■ C - Cognitivo</h3>
+                <p class="text-[11px] text-slate-400 mb-3">Estructuras de pensamiento, autodiálogo, imágenes mentales y distorsiones cognitivas del mapa del mundo.</p>
+                <div class="box-content space-y-2 min-h-[70px]"></div>
+            </div>
+
+            <!-- Dashboard de Retroalimentación en Tiempo Real -->
+            <div id="result-panel" class="hidden bg-white p-6 rounded-xl shadow-md border border-slate-200 transition-all">
+                <div class="flex items-center justify-between border-b pb-3 mb-4">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">Métricas de Evaluación Docente</h3>
+                    <div class="text-2xl font-black text-red-800 font-mono" id="score-text">0/5</div>
+                </div>
+                <p id="feedback-message" class="text-sm font-medium text-slate-700 mb-4"></p>
+                <div id="retroalimentacion-detallada" class="text-xs space-y-2.5 border-t border-slate-100 pt-4"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Matriz JSON unificada con 20 casos clínicos estructurados
+        const bancoCasos = [
+            {
+                id: 0,
+                titulo: "1. Estrés Postraumático (Asalto Armado)",
+                categoria: "Circunstancial / Traumática",
+                descripcion: "Paciente de 34 años, sobreviviente de un atraco violento con arma de fuego hace 72 horas en su entorno laboral.",
+                reactivos: [
+                    { id: "c0_1", texto: "Presenta temblores distales generalizados, diaforesis fría y taquicardia paroxística reactiva.", dim: "S", retro: "Correcto. La activación autonómica periférica corresponde al plano Somático." },
+                    { id: "c0_2", texto: "Accesos espontáneos de llanto inconsolable y gritos explosivos al evocar el recuerdo del suceso.", dim: "C", retro: "Correcto. Son respuestas y conductas motoras directamente observables (Conductual)." },
+                    { id: "c0_3", texto: "Incapacidad absoluta para retomar actividades laborales; mantiene un bloqueo activo de llamadas.", dim: "I", retro: "Correcto. Representa una disrupción drástica en sus interacciones y roles habituales (Interpersonal)." },
+                    { id: "c0_4", texto: "Experimenta terror paralizante insostenible y un profundo sentimiento de desamparo herido.", dim: "A", retro: "Correcto. Modulación del estado de ánimo disfuncional y reactiva (Afectivo)." },
+                    { id: "c0_5", texto: "Afirma de forma rígida: 'Sé que me van a volver a asaltar, ningún lugar del mundo es seguro'.", dim: "COG", retro: "Correcto. Evidencia un sesgo de generalización excesiva y catastrofismo agudo (Cognitivo)." }
+                ]
+            },
+            {
+                id: 1,
+                titulo: "2. Duelo Agudo (Pérdida Súbita)",
+                categoria: "Pérdida / Ciclo Vital",
+                descripcion: "Hombre de 42 años cuya madre falleció repentinamente en un accidente vial hace cuatro días.",
+                reactivos: [
+                    { id: "c1_1", texto: "Insomnio de tercera fase agudo y deambulación psicomotriz sin un propósito fijo durante la madrugada.", dim: "C", retro: "Correcto. Los disturbios motores y hábitos observables caen bajo la dimensión Conductual." },
+                    { id: "c1_2", texto: "Profunda tristeza disfórica alternada con picos de ira narcisista y autoreproches intensos.", dim: "A", retro: "Correcto. Esfera emocional interna alterada por el proceso de pérdida (Afectivo)." },
+                    { id: "c1_3", texto: "Sensación de opresión precordial, nudo en la garganta y pérdida de peso por hiporexia súbita.", dim: "S", retro: "Correcto. Corresponde a la esfera de la expresión somática y cambios orgánicos funcionales (Somático)." },
+                    { id: "c1_4", texto: "Rechaza responder llamadas de familiares cercanos y muestra abandono de sus deberes parentales.", dim: "I", retro: "Correcto. Afectación de las pautas de vinculación social y familiar inmediata (Interpersonal)." },
+                    { id: "c1_5", texto: "Sostiene el pensamiento: 'Si no estuve ahí para evitar su viaje, mi vida entera ya no vale nada'.", dim: "COG", retro: "Correcto. Pensamiento dicotómico y distorsión de personalización patológica (Cognitivo)." }
+                ]
+            },
+            {
+                id: 2,
+                titulo: "3. Ruptura Sentimental (Divorcio Conflictivo)",
+                categoria: "Transición Familiar",
+                descripcion: "Mujer de 29 años en proceso de separación conyugal hostil con demandas legales severas cruzadas.",
+                reactivos: [
+                    { id: "c2_1", texto: "Destrucción intencional de objetos significativos de la expareja e hiperreactividad verbal.", dim: "C", retro: "Correcto. Comportamiento impulsivo y conductas manifiestas agresivas (Conductual)." },
+                    { id: "c2_2", texto: "Hostilidad defensiva desbordada entrelazada con sentimientos agudos de humillación y abandono.", dim: "A", retro: "Correcto. Vivencia afectiva displacentera focalizada en la pérdida del objeto (Afectivo)." },
+                    { id: "c2_3", texto: "Cefaleas tensionales holocraneanas continuas y contractura severa en la zona cervical y dorsal.", dim: "S", retro: "Correcto. Somatización muscular refleja debida al distrés sostenido (Somático)." },
+                    { id: "c2_4", texto: "Instrumentalización y triangulación disfuncional de los hijos comunes en las discusiones.", dim: "I", retro: "Correcto. Altera severamente los patrones de alianza y los límites familiares (Interpersonal)." },
+                    { id: "c2_5", texto: "Piensa obsesivamente: 'Todos mis círculos sociales asumen en silencio que yo fui el desastre en esto'.", dim: "COG", retro: "Correcto. Error de inferencia arbitraria mediante lectura de pensamiento (Cognitivo)." }
+                ]
+            },
+            {
+                id: 3,
+                titulo: "4. Ataque de Pánico Agudo (Crisis de Angustia)",
+                categoria: "Salud Mental / Clínica",
+                descripcion: "Estudiante de medicina de 24 años que colapsa emocionalmente durante una sesión de evaluación formativa.",
+                reactivos: [
+                    { id: "c3_1", texto: "Conductas de huida o escape desorganizado del aula de clases y evitación posterior de espacios cerrados.", dim: "C", retro: "Correcto. Conductas evitativas y respuestas de escape motor (Conductual)." },
+                    { id: "c3_2", texto: "Ansiedad anticipatoria paroxística masiva y pánico inminente a volverse loco o perder la cordura.", dim: "A", retro: "Correcto. Inundación afectiva de terror desadaptativo sin objeto real (Afectivo)." },
+                    { id: "c3_3", texto: "Hiperventilación severa, parestesias distales en las manos y opresión torácica ahogante.", dim: "S", retro: "Correcto. Sintomatología clásica de hiperactividad simpática (Somático)." },
+                    { id: "c3_4", texto: "Búsqueda desesperada de apego seguro; exige que su hermano permanezca físicamente con él.", dim: "I", retro: "Correcto. Reconfiguración extrema de la distancia interpersonal por necesidad de corregir la crisis (Interpersonal)." },
+                    { id: "c3_5", texto: "Interpreta: 'Este latido veloz significa que voy a sufrir un infarto fulminante en este instante'.", dim: "COG", retro: "Correcto. Catastrofismo extremo basado en el razonamiento emocional erróneo de signos fisiológicos (Cognitivo)." }
+                ]
+            },
+            {
+                id: 4,
+                titulo: "5. Burnout Laboral Crónico Descompensado",
+                categoria: "Laboral / Institucional",
+                descripcion: "Ingeniero de sistemas de 38 años sometido a cronogramas de entrega de software de alta presión insostenibles.",
+                reactivos: [
+                    { id: "c4_1", texto: "Procrastinación disfuncional, ausentismo no justificado y cinismo marcado en la interacción diaria.", dim: "C", retro: "Correcto. Cambios evidentes en el desempeño y acciones del sujeto (Conductual)." },
+                    { id: "c4_2", texto: "Apatía afectiva severa, anhedonia transitoria y un vacío emocional aplastante.", dim: "A", retro: "Correcto. Embotamiento y desvitalización del estado del ánimo (Afectivo)." },
+                    { id: "c4_3", texto: "Agotamiento psicofísico no reparado por el sueño y síndrome de colon irritable reagudizado.", dim: "S", retro: "Correcto. Agotamiento de la reserva alostática del organismo (Somático)." },
+                    { id: "c4_4", texto: "Aislamiento voluntario en las juntas de equipo y respuestas hostiles defensivas hacia sus pares.", dim: "I", retro: "Correcto. Deterioro de los esquemas de socialización y soporte institucional (Interpersonal)." },
+                    { id: "c4_5", texto: "Sostiene firmemente: 'Debo ser un empleado perfecto siempre; si pido un descanso es que fracasé'.", dim: "COG", retro: "Correcto. Estructura de debeísmos absolutistas y pensamiento dicotómico (Cognitivo)." }
+                ]
+            },
+            {
+                id: 5,
+                titulo: "6. Despido Laboral Inesperado",
+                categoria: "Económica / Ocupacional",
+                descripcion: "Gerente bancario con 15 años de antigüedad despedido de forma imprevista por reestructuración corporativa.",
+                reactivos: [
+                    { id: "c5_1", texto: "Revisión obsesiva del correo institucional cancelado y llamadas compulsivas a recursos humanos.", dim: "C", retro: "Correcto. Fijación de conducta motora dirigida al foco del conflicto (Conductual)." },
+                    { id: "c5_2", texto: "Vergüenza social incapacitante, ira dirigida a la empresa y angustia existencial.", dim: "A", retro: "Correcto. Sufrimiento afectivo ligado a la identidad del rol perdido (Afectivo)." },
+                    { id: "c5_3", texto: "Insomnio de mantenimiento con picos de cortisol matutino y opresión difusa epigástrica.", dim: "S", retro: "Correcto. Trastornos viscerales y del ciclo del sueño debidos al estrés agudo (Somático)." },
+                    { id: "c5_4", texto: "Ocultamiento del despido a su cónyuge simulando horarios normales para no ser juzgado.", dim: "I", retro: "Correcto. Ruptura de la transparencia y distorsión de la dinámica comunicativa conyugal (Interpersonal)." },
+                    { id: "c5_5", texto: "Sostiene la idea: 'Toda mi carrera fue una farsa; mi valía como persona se redujo a cero'.", dim: "COG", retro: "Correcto. Abstracción selectiva o filtro mental negativo con devaluación identitaria (Cognitivo)." }
+                ]
+            },
+            {
+                id: 6,
+                titulo: "7. Diagnóstico de Enfermedad Crónica Aguda",
+                categoria: "Salul / Orgánica",
+                descripcion: "Paciente de 45 años que recibe la confirmación médica de un diagnóstico oncológico en etapa intermedia.",
+                reactivos: [
+                    { id: "c6_1", texto: "Búsquedas hipervigilantes en foros web sobre remedios milagrosos y abandono de citas de oncología.", dim: "C", retro: "Correcto. Conductas de hiperactividad desadaptativa y evitación del tratamiento formal (Conductual)." },
+                    { id: "c6_2", texto: "Desesperanza vital profunda, desolación e indefensión frente al porvenir biológico.", dim: "A", retro: "Correcto. Modulación afectiva dominada por el impacto del diagnóstico (Afectivo)." },
+                    { id: "c6_3", texto: "Astenia psicógena intensa, anorexia reactiva y sequedad extrema de mucosas por ansiedad.", dim: "S", retro: "Correcto. Respuesta fisiológica global ante la percepción de amenaza vital (Somático)." },
+                    { id: "c6_4", texto: "Distanciamiento afectivo intencional de sus hijos bajo la premisa de 'protegerlos del dolor'.", dim: "I", retro: "Correcto. Modificación defensiva de los vínculos significativos (Interpersonal)." },
+                    { id: "c6_5", texto: "Concluye sin matices: 'El tratamiento será un infierno insoportable y moriré pronto sin remedio'.", dim: "COG", retro: "Correcto. Sesgo de adivinación del futuro acoplado a una catastrofización masiva (Cognitivo)." }
+                ]
+            },
+            {
+                id: 7,
+                titulo: "8. Violencia Intrafamiliar Escala Aguda",
+                categoria: "Social / Relacional",
+                descripcion: "Mujer de 31 años que acude a urgencias tras una severa agresión verbal y física de su conviviente.",
+                reactivos: [
+                    { id: "c7_1", texto: "Sumisión conductual ante el agresor y uso de maquillaje denso para encubrir lesiones corporales.", dim: "C", retro: "Correcto. Acciones explícitas de ocultamiento e inhibición motriz conductual (Conductual)." },
+                    { id: "c7_2", texto: "Terror crónico cronificado, culpa internalizada y ambivalencia afectiva hacia el agresor.", dim: "A", retro: "Correcto. Configuración emocional traumatizada por el vínculo violento (Afectivo)." },
+                    { id: "c7_3", texto: "Algias crónicas generalizadas, bruxismo severo y marcas lesivas visibles por trauma físico.", dim: "S", retro: "Correcto. Manifestaciones anatomofisiológicas de la agresión y tensión contenida (Somático)." },
+                    { id: "c7_4", texto: "Ruptura absoluta previa de lazos con su familia de origen por imposición explícita de la pareja.", dim: "I", retro: "Correcto. Destrucción sistémica de la red de apoyo social e interpersonal externa (Interpersonal)." },
+                    { id: "c7_5", texto: "Piensa: 'Si yo hubiera tenido la cena lista y perfecta a tiempo, él jamás me habría golpeado'.", dim: "COG", retro: "Correcto. Distorsión de personalización extrema y pensamiento mágico adaptativo (Cognitivo)." }
+                ]
+            },
+            {
+                id: 8,
+                titulo: "9. Crisis de Transición de Vida (Mediana Edad)",
+                categoria: "Desarrollo / Evolutiva",
+                descripcion: "Hombre de 50 años que experimenta un colapso de sentido existencial respecto a sus logros.",
+                reactivos: [
+                    { id: "c8_1", texto: "Gastos económicos impulsivos desproporcionados y abandono de proyectos corporativos largos.", dim: "C", retro: "Correcto. Acciones de ruptura conductual intempestiva e imprudente (Conductual)." },
+                    { id: "c8_2", texto: "Aburrimiento existencial corrosivo, frustración y horror ante la percepción del envejecimiento.", dim: "A", retro: "Correcto. Sufrimiento interior ligado a la cronología evolutiva del self (Afectivo)." },
+                    { id: "c8_3", texto: "Fluctuaciones marcadas de la libido, fatiga difusa diurna y cambios metabólicos reactivos.", dim: "S", retro: "Correcto. Respuestas funcionales de la esfera corporal durante el climaterio/transición (Somático)." },
+                    { id: "c8_4", texto: "Confrontación directa con viejas amistades estables y búsqueda de redes sociales más jóvenes.", dim: "I", retro: "Correcto. Alteración deliberada de la red interpersonal y de los pares de referencia (Interpersonal)." },
+                    { id: "c8_5", texto: "Concluye: 'O cambio radicalmente todo mi entorno ahora mismo, o mi vida entera habrá sido un desecho'.", dim: "COG", retro: "Correcto. Procesamiento distorsionado mediante pensamiento de todo o nada (Cognitivo)." }
+                ]
+            },
+            {
+                id: 9,
+                titulo: "10. Desastre Natural (Sobreviviente de Terremoto)",
+                categoria: "Ambiental / Emergencia",
+                descripcion: "Joven de 22 años rescatado tras el colapso parcial de su edificio habitacional durante un sismo masivo.",
+                reactivos: [
+                    { id: "c9_1", texto: "Hipervigilancia motriz extrema; salta de forma imprevista ante cualquier ruido ambiental leve.", dim: "C", retro: "Correcto. Respuesta de sobresalto motriz y alerta conductual continua (Conductual)." },
+                    { id: "c9_2", texto: "Ansiedad postraumática masiva, horror y embotamiento emocional reactivo.", dim: "A", retro: "Correcto. Respuestas afectivas desbordadas ante el peligro de muerte inminente (Afectivo)." },
+                    { id: "c9_3", texto: "Vértigos constantes (sensación subjetiva de balanceo del suelo) y temblores musculares.", dim: "S", retro: "Correcto. Repercusión vestibular y propioceptiva somática postsismo (Somático)." },
+                    { id: "c9_4", texto: "Conductas de apego ansioso aferrado; negativa rotunda a separarse físicamente de sus padres.", dim: "I", retro: "Correcto. Modificación radical de las pautas relacionales y proximidad social (Interpersonal)." },
+                    { id: "c9_5", texto: "Anticipa: 'Cualquier ruido o vibración mínima del suelo es la señal de que el techo se va a caer'.", dim: "COG", retro: "Correcto. Sesgo cognitivo de adivinación catastrófica ante estímulos neutros (Cognitivo)." }
+                ]
+            },
+            {
+                id: 10,
+                titulo: "11. Acoso Laboral Severo (Mobbing)",
+                categoria: "Laboral / Institucional",
+                descripcion: "Diseñadora gráfica de 28 años víctima de una campaña de descalificación y exclusión por su jefatura.",
+                reactivos: [
+                    { id: "c10_1", texto: "Comisión reiterada de errores por distracción y llanto silencioso diario en los sanitarios del empleo.", dim: "C", retro: "Correcto. Disminución del rendimiento motor e índices de desahogo conductual oculto (Conductual)." },
+                    { id: "c10_2", texto: "Sentimiento crónico de humillación, minusvalía e indefensión aprendida instalada.", dim: "A", retro: "Correcto. Afecto devaluado por exposición a violencia psicológica continua (Afectivo)." },
+                    { id: "c10_3", texto: "Gastritis erosiva clínicamente diagnosticada y dolores intensos en la base de la espalda.", dim: "S", retro: "Correcto. Patología orgánica psicosomática exacerbada por el distrés crónico (Somático)." },
+                    { id: "c10_4", texto: "Silencio absoluto y retraimiento defensivo durante las reuniones generales de trabajo.", dim: "I", retro: "Correcto. Patrón relacional inhibido ante la presencia del núcleo hostil (Interpersonal)." },
+                    { id: "c10_5", texto: "Afirma: 'Sé que todos en el departamento están aliados en secreto para provocar mi despido'.", dim: "COG", retro: "Correcto. Lectura de pensamiento ajeno y estructuración de sesgos de persecución (Cognitivo)." }
+                ]
+            },
+            {
+                id: 11,
+                titulo: "12. Cyberbullying Universitario",
+                categoria: "Digital / Social",
+                descripcion: "Estudiante universitaria de 20 años expuesta a la difusión no consentida de material privado en redes sociales.",
+                reactivos: [
+                    { id: "c11_1", texto: "Eliminación inmediata de todas sus plataformas digitales y negativa rotunda a salir de casa.", dim: "C", retro: "Correcto. Conductas directas de aislamiento físico y desconexión conductual (Conductual)." },
+                    { id: "c11_2", texto: "Angustia social invalidante, mortificación severa e intenso pánico al escrutinio.", dim: "A", retro: "Correcto. Afectividad centrada en la destrucción de la imagen pública (Afectivo)." },
+                    { id: "c11_3", texto: "Opresión torácica difusa, náuseas recurrentes al despertar y cefaleas tensionales.", dim: "S", retro: "Correcto. Activación somática asociada al estrés social agudo (Somático)." },
+                    { id: "c11_4", texto: "Evitación activa del contacto visual con sus padres y encierro hermético en su habitación.", dim: "I", retro: "Correcto. Bloqueo de la comunicación interpersonal con las figuras primarias de soporte (Interpersonal)." },
+                    { id: "c11_5", texto: "Verbaliza: 'Toda la universidad me etiqueta como un ser repugnante y mi futuro está destruido'.", dim: "COG", retro: "Correcto. Error cognitivo de etiquetado absoluto combinado con catastrofismo (Cognitivo)." }
+                ]
+            },
+            {
+                id: 12,
+                titulo: "13. Crisis de Depresión Postparto Aguda",
+                categoria: "Desarrollo / Perinatal",
+                descripcion: "Madre primeriza de 26 años que experimenta un cuadro de desregulación a las tres semanas del parto.",
+                reactivos: [
+                    { id: "c12_1", texto: "Hipervigilancia obsesiva del sueño del lactante o negligencia motriz involuntaria en su cuidado.", dim: "C", retro: "Correcto. Alteraciones en la conducta de crianza directa y patrones psicomotores (Conductual)." },
+                    { id: "c12_2", texto: "Culpa corrosiva masiva, disforia profunda y desapego emocional involuntario hacia el neonato.", dim: "A", retro: "Correcto. Alteración severa del estado afectivo materno-filial (Afectivo)." },
+                    { id: "c12_3", texto: "Agotamiento neurobiológico extremo por privación del sueño y dolores pélvicos residuales.", dim: "S", retro: "Correcto. Factor orgánico somático de base mixto (Postparto + Fatiga) (Somático)." },
+                    { id: "c12_4", texto: "Conflictos verbales diarios y distanciamiento de su pareja por percibirse incomprendida.", dim: "I", retro: "Correcto. Deterioro de la alianza de la díada conyugal (Interpersonal)." },
+                    { id: "c12_5", texto: "Piensa: 'Debo ser una madre perfectamente feliz; como lloro, soy un monstruo desalmado'.", dim: "COG", retro: "Correcto. Procesamiento con debeísmos rígidos y polarización dicotómica (Cognitivo)." }
+                ]
+            },
+            {
+                id: 13,
+                titulo: "14. Quiebra Financiera Familiar",
+                categoria: "Económica / Emergencia",
+                descripcion: "Comerciante de 48 años cuyo negocio familiar se declara en insolvencia total e irreversible.",
+                reactivos: [
+                    { id: "c13_1", texto: "Liquidación apresurada de activos bajo el costo real y rechazo a responder llamadas de acreedores.", dim: "C", retro: "Correcto. Maniobras conductuales desesperadas y evitación de la realidad de cobro (Conductual)." },
+                    { id: "c13_2", texto: "Angustia de supervivencia material intensa, desesperanza y sentimientos de fracaso.", dim: "A", retro: "Correcto. Sufrimiento afectivo ligado a la pérdida de la seguridad financiera (Afectivo)." },
+                    { id: "c13_3", texto: "Picos de hipertensión arterial reactiva episódica y sudoración profusa nocturna.", dim: "S", retro: "Correcto. Trastornos cardiovasculares funcionales por sobrecarga alostática (Somático)." },
+                    { id: "c13_4", texto: "Retraimiento total de sus círculos socioeconómicos previos debido al estigma de la insolvencia.", dim: "I", retro: "Correcto. Modificación del estatus relacional y aislamiento del grupo de pares (Interpersonal)." },
+                    { id: "c13_5", texto: "He perdido todo lo que construí; no me queda ninguna capacidad para levantarme.", dim: "COG", retro: "Correcto. Magnificación del daño económico acoplado a la minimización de sus recursos personales (Cognitivo)." }
+                ]
+            },
+            {
+                id: 14,
+                titulo: "15. Crisis del Cuidador (Intento Suicidio de un Hijo)",
+                categoria: "Familiar / Trauma",
+                descripcion: "Madre de 52 años cuyo hijo adolescente fue hospitalizado de urgencia por un intento autolítico hace dos días.",
+                reactivos: [
+                    { id: "c14_1", texto: "Retiro compulsivo de objetos punzantes del hogar e inspección de mochilas y cajones.", dim: "C", retro: "Correcto. Conductas de control motor e hipervigilancia instrumental (Conductual)." },
+                    { id: "c14_2", texto: "Ansiedad persecutoria punzante, culpa masiva paralizante y ambivalencia afectiva.", dim: "A", retro: "Correcto. Impacto emocional secundario en el cuidador principal (Afectivo)." },
+                    { id: "c14_3", texto: "Palpitaciones continuas, opresión laríngea e hiporexia con pérdida de peso veloz.", dim: "S", retro: "Correcto. Somatización autonómica por angustia de pérdida filial (Somático)." },
+                    { id: "c14_4", texto: "Abandono de sus dinámicas laborales y de su propia relación de pareja por cuidar a su hijo.", dim: "I", retro: "Correcto. Focalización relacional disfuncional descuidando otras áreas vitales (Interpersonal)." },
+                    { id: "c14_5", texto: "Sostiene: 'Yo soy la única culpable de su dolor por haber trabajado a tiempo completo'.", dim: "COG", retro: "Correcto. Sesgo cognitivo de falsa atribución y personalización irracional (Cognitivo)." }
+                ]
+            },
+            {
+                id: 15,
+                titulo: "16. Recaída Aguda en Sustancias",
+                categoria: "Clínica / Adicciones",
+                descripcion: "Paciente de 35 años con seis meses de sobriedad que sufre una recaída masiva en consumo de alcohol.",
+                reactivos: [
+                    { id: "c15_1", texto: "Consumo clandestino compulsivo y uso de mentiras recurrentes para encubrir ausencias.", dim: "C", retro: "Correcto. Acciones explícitas asociadas al patrón de adicción activo (Conductual)." },
+                    { id: "c15_2", texto: "Vergüenza corrosiva punzante, autorreproche destructivo y marcada labilidad del afecto.", dim: "A", retro: "Correcto. Estados internos de devaluación emocional post-consumo (Afectivo)." },
+                    { id: "c15_3", texto: "Síndrome de abstinencia intermitente manifestado por temblores, diaforesis y náuseas.", dim: "S", retro: "Correcto. Sintomatología médica orgánica neuroadaptativa (Somático)." },
+                    { id: "c15_4", texto: "Ruptura violenta de acuerdos terapéuticos con su padrino de soporte y evasión de llamadas.", dim: "I", retro: "Correcto. Quiebra de los nexos interpersonales del sistema de recuperación (Interpersonal)." },
+                    { id: "c15_5", texto: "Concluye: 'Ya fallé una vez, arruiné todo mi proceso y nunca tendré la fuerza para rehabilitarme'.", dim: "COG", retro: "Correcto. Pensamiento de todo o nada combinado con un error de adivinación negativa (Cognitivo)." }
+                ]
+            },
+            {
+                id: 16,
+                titulo: "17. Accidente Automovilístico Traumático",
+                categoria: "Circunstancial / Accidente",
+                descripcion: "Hombre de 33 años sobreviviente de una colisión vehicular múltiple de alta energía en carretera.",
+                reactivos: [
+                    { id: "c16_1", texto: "Negativa rotunda a abordar cualquier transporte motorizado y evitación de vías rápidas.", dim: "C", retro: "Correcto. Fobia conductual específica y restricción de la movilidad motora (Conductual)." },
+                    { id: "c16_2", texto: "Ansiedad fóbica reactiva masiva al escuchar frenazos y embotamiento emocional defensivo.", dim: "A", retro: "Correcto. Respuestas afectivas ligadas al condicionamiento clásico del trauma (Afectivo)." },
+                    { id: "c16_3", texto: "Reactivación somática inmediata (disnea, taquicardia y rigidez muscular) ante estímulos viales.", dim: "S", retro: "Correcto. Memoria somática sensorial y activación del eje simpático (Somático)." },
+                    { id: "c16_4", texto: "Dependencia funcional total de terceros para traslados urbanos esenciales.", dim: "I", retro: "Correcto. Alteración del rol de autonomía en los lazos de convivencia y soporte (Interpersonal)." },
+                    { id: "c16_5", texto: "Afirma: 'Si vuelvo a conducir en una carretera, es seguro que moriré en un choque idéntico'.", dim: "COG", retro: "Correcto. Sesgo cognitivo de adivinación del futuro con matiz altamente catastrofista (Cognitivo)." }
+                ]
+            },
+            {
+                id: 17,
+                titulo: "18. Síndrome del Nido Vacío Agudo",
+                categoria: "Desarrollo / Transición Ciclo Vital",
+                descripcion: "Mujer de 55 años tras la mudanza definitiva al extranjero de su último hijo menor.",
+                reactivos: [
+                    { id: "c17_1", texto: "Mantenimiento intacto y ritualizado de la habitación del hijo y llamadas telefónicas intrusivas.", dim: "C", retro: "Correcto. Acciones conductuales destinadas a negar simbólicamente la transición del ciclo (Conductual)." },
+                    { id: "c17_2", texto: "Melancolía profunda permanente, llanto contenido y sensación constante de inutilidad.", dim: "A", retro: "Correcto. Afectación del tono del ánimo ligado a la pérdida del rol materno activo (Afectivo)." },
+                    { id: "c17_3", texto: "Hipersomnia compensatoria diurna, astenia y dolores vagos generalizados no orgánicos.", dim: "S", retro: "Correcto. Somatización depresiva en el plano de la energía y ciclo vigilia-sueño (Somático)." },
+                    { id: "c17_4", texto: "Reactividad e intolerancia conyugal marcada al quedarse a solas con el compañero de hogar.", dim: "I", retro: "Correcto. Reconfiguración crítica y tensa de la interacción interpersonal de la díada (Interpersonal)." },
+                    { id: "c17_5", texto: "Sostiene: 'Mi utilidad en este mundo ha concluido por completo; el futuro será solo soledad'.", dim: "COG", retro: "Correcto. Filtro mental desadaptativo acoplado a la magnificación de la pérdida (Cognitivo)." }
+                ]
+            },
+            {
+                id: 18,
+                titulo: "19. Migración y Choque Cultural (Síndrome de Ulises)",
+                categoria: "Social / Geográfica",
+                descripcion: "Migrante de 27 años reubicado por motivos humanitarios en un entorno cultural con idioma distinto.",
+                reactivos: [
+                    { id: "c18_1", texto: "Reclusión voluntaria prolongada en su alcoba y evitación de interacciones comerciales básicas.", dim: "C", retro: "Correcto. Conducta de retraimiento masivo y evitación del entorno lingüístico (Conductual)." },
+                    { id: "c18_2", texto: "Nostalgia patológica invalidante, despersonalización transitoria y alienación afectiva.", dim: "A", retro: "Correcto. Cuadro emocional complejo adaptativo por duelo migratorio masivo (Afectivo)." },
+                    { id: "c18_3", texto: "Cefaleas migrañosas recurrentes, gastralgia y parestesias difusas asociadas al estrés.", dim: "S", retro: "Correcto. Alteraciones somatomorfas inducidas por estrés cultural crónico (Somático)." },
+                    { id: "c18_4", texto: "Pérdida de la red de soporte presencial; dependencia de llamadas virtuales con su origen.", dim: "I", retro: "Correcto. Ruptura de la red proximal con aislamiento social en el destino (Interpersonal)." },
+                    { id: "c18_5", texto: "Piensa: 'Como mi acento es diferente, todos me consideran inferior y nunca me integraré'.", dim: "COG", retro: "Correcto. Sesgo de descalificación de lo positivo acoplado a lectura de pensamiento masiva (Cognitivo)." }
+                ]
+            },
+            {
+                id: 19,
+                titulo: "20. Discriminación Aguda / Crimen de Odio",
+                categoria: "Social / Cultural Minoritaria",
+                descripcion: "Joven de 25 años perteneciente a una minoría étnica, víctima de agresiones verbales e intimidación en su vecindario.",
+                reactivos: [
+                    { id: "c19_1", texto: "Modificación de su vestimenta identitaria y desvío sistemático de sus rutas viales habituales.", dim: "C", retro: "Correcto. Modificación conductual defensiva orientada a la autoprotección ante amenaza (Conductual)." },
+                    { id: "c19_2", texto: "Indignación traumática contenida, miedo social agudo e hiperalerta afectiva.", dim: "A", retro: "Correcto. Respuesta emocional congruente con el impacto de la violencia comunitaria (Afectivo)." },
+                    { id: "c19_3", texto: "Picos sincopales de ansiedad con temblores torácicos y cefaleas occipitales agudas.", dim: "S", retro: "Correcto. Sintomatología somática de tensión defensiva hipervigilante (Somático)." },
+                    { id: "c19_4", texto: "Búsqueda de refugio exclusivo en colectivos minoritarios y rechazo a instituciones públicas.", dim: "I", retro: "Correcto. Modificación del patrón de confianza interpersonal y vinculación selectiva (Interpersonal)." },
+                    { id: "c19_5", texto: "Concluye de forma global: 'Toda la sociedad me odia activamente; es imposible vivir seguro'.", dim: "COG", retro: "Correcto. Procesamiento cognitivo sesgado mediante una generalización apresurada absoluta (Cognitivo)." }
+                ]
+            }
+        ];
+
+        let casoActivoId = 0;
+        let selectedItemForMobile = null;
+
+        // Inyección dinámica de opciones en el selector UI
+        function inicializarSelector() {
+            const selector = document.getElementById("case-selector");
+            selector.innerHTML = "";
+            bancoCasos.forEach(c => {
+                const opt = document.createElement("option");
+                opt.value = c.id;
+                opt.innerText = c.titulo;
+                selector.appendChild(opt);
+            });
+            cargarCaso(0);
+        }
+
+        // Cargar el caso seleccionado por el alumno
+        function cargarCasoSeleccionado() {
+            const selector = document.getElementById("case-selector");
+            cargarCaso(parseInt(selector.value));
+        }
+
+        // Renderizar un caso clínico específico en el DOM
+        function cargarCaso(id) {
+            casoActivoId = id;
+            const caso = bancoCasos[id];
+            
+            // Actualizar textos informativos
+            document.getElementById("case-description").innerHTML = `<strong>Categoría: [${caso.categoria}]</strong><br>${caso.descripcion}`;
+            document.getElementById("case-badge").innerText = caso.categoria;
+            document.getElementById("global-progress").innerText = `Caso ${caso.id + 1} de ${bancoCasos.length}`;
+            
+            // Limpiar zonas de soltar previos
+            document.querySelectorAll(".dropzone .box-content").forEach(box => box.innerHTML = "");
+            document.getElementById("result-panel").classList.add("hidden");
+
+            // Barajar los síntomas para evitar sesgos de orden (Algoritmo Fisher-Yates light)
+            const reactivosBarajados = [...caso.reactivos].sort(() => Math.random() - 0.5);
+
+            // Renderizar los nuevos bloques arrastrables
+            const container = document.getElementById("items-container");
+            container.innerHTML = "";
+            
+            selectedItemForMobile = null; // Reiniciar selección táctil al cambiar de caso
+            reactivosBarajados.forEach(r => {
+                const div = document.createElement("div");
+                div.id = r.id;
+                div.draggable = true;
+                div.className = "bg-indigo-50/80 border border-indigo-200/60 p-3 rounded-lg text-xs cursor-grab active:cursor-grabbing hover:bg-indigo-100/80 transition-colors shadow-2xs font-medium text-slate-900 leading-snug touch-manipulation select-none";
+                div.innerText = r.texto;
+                
+                // Eventos Drag and Drop nativos (Para computadoras)
+                div.addEventListener("dragstart", (e) => {
+                    e.dataTransfer.setData("text/plain", e.target.id);
+                    div.classList.add("opacity-50");
+                    if (selectedItemForMobile) {
+                        selectedItemForMobile.classList.remove("selected-item");
+                        selectedItemForMobile = null;
+                    }
+                });
+                
+                div.addEventListener("dragend", () => {
+                    div.classList.remove("opacity-50");
+                });
+
+                // Evento Clínico Táctil Híbrido (Para iPhone y Android - Tap-to-Select)
+                div.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    
+                    if (selectedItemForMobile === div) {
+                        div.classList.remove("selected-item");
+                        selectedItemForMobile = null;
+                    } else {
+                        if (selectedItemForMobile) {
+                            selectedItemForMobile.classList.remove("selected-item");
+                        }
+                        selectedItemForMobile = div;
+                        div.classList.add("selected-item");
+                    }
+                });
+
+                container.appendChild(div);
+            });
+        }
+
+        // Habilitar los manejadores globales Drag and Drop de la UI
+        function configurarEventosMatriz() {
+            document.querySelectorAll(".dropzone").forEach(zone => {
+                // Eventos Drag & Drop convencionales (Desktop)
+                zone.addEventListener("dragover", (e) => {
+                    e.preventDefault();
+                    zone.classList.add("drag-over");
+                });
+                zone.addEventListener("dragleave", () => {
+                    zone.classList.remove("drag-over");
+                });
+                zone.addEventListener("drop", (e) => {
+                    e.preventDefault();
+                    zone.classList.remove("drag-over");
+                    const id = e.dataTransfer.getData("text/plain");
+                    const elemento = document.getElementById(id);
+                    if (elemento) {
+                        zone.querySelector(".box-content").appendChild(elemento);
+                    }
+                });
+
+                // Soporte clínico táctil por selección (Para iPhone y Android)
+                zone.addEventListener("click", () => {
+                    if (selectedItemForMobile) {
+                        zone.querySelector(".box-content").appendChild(selectedItemForMobile);
+                        selectedItemForMobile.classList.remove("selected-item");
+                        selectedItemForMobile = null;
+                    }
+                });
+            });
+
+            // Permitir regresar un síntoma al contenedor original haciendo click en el espacio en blanco de la columna izquierda
+            const containerOriginal = document.getElementById("items-container");
+            if (containerOriginal) {
+                containerOriginal.addEventListener("click", () => {
+                    if (selectedItemForMobile) {
+                        containerOriginal.appendChild(selectedItemForMobile);
+                        selectedItemForMobile.classList.remove("selected-item");
+                        selectedItemForMobile = null;
+                    }
+                });
+            }
+        }
+
+        // Motor Analítico de Evaluación Diagnóstica
+        function evaluarRespuestas() {
+            const caso = bancoCasos[casoActivoId];
+            let aciertos = 0;
+            const total = caso.reactivos.length;
+            const panelDetalle = document.getElementById("retroalimentacion-detallada");
+            panelDetalle.innerHTML = "";
+
+            caso.reactivos.forEach(r => {
+                const elementoHtml = document.getElementById(r.id);
+                if (!elementoHtml) return;
+
+                const contenedorPadre = elementoHtml.parentElement.parentElement;
+                const esDropzone = contenedorPadre.classList.contains("dropzone");
+                let dimensionAsignada = esDropzone ? contenedorPadre.getAttribute("data-dimension") : "NINGUNA";
+                
+                const itemFeedback = document.createElement("div");
+                itemFeedback.className = "p-2 rounded-md border text-[11px] leading-relaxed ";
+
+                if (dimensionAsignada === r.dim) {
+                    aciertos++;
+                    itemFeedback.className += "bg-emerald-50 border-emerald-200 text-emerald-950";
+                    itemFeedback.innerHTML = `<strong>✓ CORRECTO:</strong> "${r.texto}" <br><span class="text-slate-500">${r.retro}</span>`;
+                } else {
+                    itemFeedback.className += "bg-rose-50 border-rose-200 text-rose-950";
+                    itemFeedback.innerHTML = `<strong>✗ ERROR EN CRIBADO:</strong> "${r.texto}" <br><span class="text-slate-600">Error de discriminación diagnóstica. Revalúa la esfera funcional del síntoma.</span>`;
+                }
+                panelDetalle.appendChild(itemFeedback);
+            });
+
+            // Desplegar el panel de métricas docentes
+            const panel = document.getElementById("result-panel");
+            panel.classList.remove("hidden");
+            
+            const porcentaje = (aciertos / total) * 100;
+            let msgGlobal = "";
+            if (porcentaje === 100) {
+                msgGlobal = "Análisis clínico impecable. El cribado estructural del perfil CASIC se ejecutó con absoluta fidelidad psicopatológica.";
+            } else if (porcentaje >= 60) {
+                msgGlobal = "Aceptable, pero existen sesgos de vecindad entre dimensiones (ej. confundir somatizaciones con afecto o cogniciones con conductas). Depura tu análisis.";
+            } else {
+                msgGlobal = "Nivel de discriminación diagnóstica insuficiente. Es imperativo revisar la delimitación conceptual del perfil multidimensional de Slaikeu.";
+            }
+
+            document.getElementById("score-text").innerText = `${aciertos} / ${total}`;
+            document.getElementById("feedback-message").innerText = msgGlobal;
+            
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Ejecución al iniciar la aplicación web
+        window.onload = () => {
+            inicializarSelector();
+            configurarEventosMatriz();
+        };
+    </script>
+</body>
+</html>
